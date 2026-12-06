@@ -41,6 +41,10 @@ options:
   cooldown_seconds: 30
   messaging_cwd: "/config/workspace"
   api_server_key: ""
+  hass_home_channel: ""
+  hass_entity_allowlist: ""
+  hass_entity_denylist: ""
+  hass_max_entities: 0
 schema:
   llm_model: "str?"
   openrouter_api_key: "password?"
@@ -59,3 +63,7 @@ schema:
   cooldown_seconds: "int(0,3600)"
   messaging_cwd: "str?"
   api_server_key: "password?"
+  hass_home_channel: "str?"
+  hass_entity_allowlist: "str?"
+  hass_entity_denylist: "str?"
+  hass_max_entities: "int(0,10000)?"

@@ -27,6 +27,7 @@
    - **注意**：Hermes Agent 是自动化 Agent 框架，必须使用具备工具调用能力的模型；基础非对齐模型将被上游网关拒绝。
 4. **`auth_mode`**：保持 `api_key` 模式。
 5. **`watch_domains`**：监听并托管控制的 Home Assistant 设备域（例如 `climate`、`light`、`switch` 等）。
+6. **`hass_home_channel` / `hass_entity_allowlist` / `hass_entity_denylist` / `hass_max_entities`**：可选。分别用于指定定时任务默认通知目标、HA 工具可访问的实体白名单/黑名单以及 `ha_list_entities` 单次返回上限（大户型推荐配置以节省上下文 Token）。
 
 ---
 
@@ -72,6 +73,7 @@ Navigate to the **Configuration** tab in the add-on settings:
    - **Notice**: Hermes Agent requires tool-calling models for autonomous operations; basic non-agentic models will be rejected by upstream gateway.
 4. **`auth_mode`**: Keep set to `api_key`.
 5. **`watch_domains`**: Domains to watch and control within Home Assistant (e.g., `climate`, `light`, `switch`).
+6. **`hass_home_channel` / `hass_entity_allowlist` / `hass_entity_denylist` / `hass_max_entities`**: Optional settings for default `deliver=homeassistant` notify target, HA tool entity allowlist/denylist globs, and `ha_list_entities` result cap (recommended for large homes to save context tokens).
 
 ---
 

@@ -19,7 +19,7 @@ configuration:
     description: "Directory for persisting login sessions and auth tokens. Change only if you want to relocate auth data."
   terminal_backend:
     name: Terminal Backend
-    description: "Where Hermes executes shell commands. Use 'local' for the built-in ttyd terminal."
+    description: "Where Hermes executes shell commands. Use 'local' to run tools directly inside the add-on workspace."
   watch_domains:
     name: Watch Domains
     description: "Home Assistant entity domains Hermes should monitor for state changes (e.g. light, switch, sensor)."
@@ -41,3 +41,15 @@ configuration:
   api_server_key:
     name: API Server Key
     description: "Optional key for the built-in Hermes API server. Auto-generated if left empty."
+  hass_home_channel:
+    name: Home Assistant Notify Target
+    description: "Optional default notify target for cron deliver=homeassistant (e.g. mobile_app_my_phone)."
+  hass_entity_allowlist:
+    name: Home Assistant Entity Allowlist
+    description: "Optional comma-separated entity prefixes or globs exposed to HA tools (e.g. light.*,climate.*)."
+  hass_entity_denylist:
+    name: Home Assistant Entity Denylist
+    description: "Optional comma-separated entity prefixes or globs always blocked from HA tools (takes precedence over allowlist)."
+  hass_max_entities:
+    name: Max Entities Per Query
+    description: "Optional cap on ha_list_entities results to save context tokens in large homes (0 = unlimited)."

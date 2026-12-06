@@ -300,6 +300,23 @@ def main() -> int:
     env_map["HERMES_HOME"] = str(hermes_home)
     env_map["HERMES_STATE_ROOT"] = str(addon_state_root)
 
+    for opt_key, env_key in (
+        ("hass_home_channel", "HASS_HOME_CHANNEL"),
+        ("hass_entity_allowlist", "HASS_ENTITY_ALLOWLIST"),
+        ("hass_entity_denylist", "HASS_ENTITY_DENYLIST"),
+    ):
+        val = str(options.get(opt_key) or "").strip()
+        if val:
+            env_map[env_key] = val
+        else:
+            env_map.pop(env_key, None)
+
+    hass_max_entities = int(options.get("hass_max_entities") or 0)
+    if hass_max_entities > 0:
+        env_map["HASS_MAX_ENTITIES"] = str(hass_max_entities)
+    else:
+        env_map.pop("HASS_MAX_ENTITIES", None)
+
     # MESSAGING_CWD is deprecated in Hermes v0.10.0+. The gateway scans both
     # .env AND os.environ for it and prints a warning if found, so we:
     #   1. Strip it from .env here.
@@ -342,8 +359,17 @@ def main() -> int:
         env_map["OPENAI_BASE_URL"] = "http://127.0.0.1:8099/shim/v1"
         env_map["OPENAI_API_KEY"] = env_map.get("OPENAI_API_KEY") or "web-login-session"
 
-    # 固定持久化的 Dashboard 会话 Token，杜绝 Ingress 访问时的 token_mismatch
-    env_map["HERMES_DASHBOARD_SESSION_TOKEN"] = env_map.get("HERMES_DASHBOARD_SESSION_TOKEN") or "hermes-ha-addon-persistent-session-token-v1"
+    # 每台实例持久化随机生成高强度 Dashboard 会话 Token，并将旧版公开硬编码 Token 自动轮换升级
+    legacy_tokens = {
+        "",
+        "hermes-ha-addon-persistent-session-token-v1",
+        "ha-addon-persistent-session-token-2026",
+    }
+    existing_session_token = env_map.get("HERMES_DASHBOARD_SESSION_TOKEN", "").strip()
+    if existing_session_token in legacy_tokens:
+        env_map["HERMES_DASHBOARD_SESSION_TOKEN"] = secrets.token_urlsafe(32)
+    else:
+        env_map["HERMES_DASHBOARD_SESSION_TOKEN"] = existing_session_token
 
     write_env(env_path, env_map)
     update_auth_session(auth_storage_path, auth_mode, auth_provider)

@@ -19,7 +19,7 @@ configuration:
     description: "登录会话与凭据存储路径，保持默认即可。"
   terminal_backend:
     name: "终端执行后端"
-    description: "默认为 local（使用内置 ttyd 终端执行命令）。"
+    description: "默认为 local（直接在容器工作区中本地执行命令）。"
   watch_domains:
     name: "监听实体域"
     description: "需要监控状态变化的域（如 light、switch、sensor）。"
@@ -41,3 +41,15 @@ configuration:
   api_server_key:
     name: "API 服务密钥 (API Server Key)"
     description: "内置 8642 端口的访问保护密钥，留空则自动生成。"
+  hass_home_channel:
+    name: "HA 默认通知目标 (Notify Target)"
+    description: "可选。定时任务 deliver=homeassistant 的默认通知目标（例如 mobile_app_my_phone）。"
+  hass_entity_allowlist:
+    name: "HA 工具实体白名单 (Allowlist)"
+    description: "可选。逗号分隔的实体前缀或通配符，仅允许工具列出与控制匹配的实体（如 light.*,climate.*）。"
+  hass_entity_denylist:
+    name: "HA 工具实体黑名单 (Denylist)"
+    description: "可选。逗号分隔的实体前缀或通配符，始终对工具隐藏并拒绝控制（优先级高于白名单）。"
+  hass_max_entities:
+    name: "单次查询实体数量上限 (Max Entities)"
+    description: "可选。限制 ha_list_entities 单次最多返回的实体数量以节省大户型上下文 Token（0 表示不限制）。"

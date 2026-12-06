@@ -7,7 +7,8 @@
   1. **HAOS 2026.12 与 Nginx 优化**：`hermes_agent/config.yaml`（及 `lobe_chat`、`next_chat`）将弃用的 `addon_config:rw` 迁移为 `{type: app_config, read_only: false}`；`nginx.conf` 8099 新增 `location = /health` 代理至 `/api/status`、隐藏 `X-Frame-Options`、关闭 `access_log` 并调整 `error_log` 为 `warn`。
   2. **上游 `v0.23.6` 镜像与插件适配**：`Dockerfile` 与 `build-images.yml` 升级至 `v0.23.6`；设置 `HERMES_WRITE_SAFE_ROOT=/config`；构建期预装官方 `homeassistant` 插件（`f814c83d...` / `v2.0.4`）并在 `run.sh` 保持运行期 `ha_ws_url.py` 校验；在 `Dockerfile` 安装真实 `tini` 前先移除上游 `tini-shim`；`run.sh` 预建并授权 `/tmp/hermes-runtime`。
   3. **补丁升级与冗余清理**：移除与 `v0.23.6` 原生前缀重写冲突的 `patch-web-dist.py`；更新 `ha_ws_url.py`、`pty_auth_bypass.py` 与 `ingress_chunk_path.py`（保留 `{surface_js}`/`theme_bootstrap` 并改用通用动态 chunk 正则）；清理 `configure.py` 残留的 `ttyd` 配置。
-  4. **CI 与文档全量同步**：扩展 `lint.yml` 检查范围；持久化 `lobe_chat` 的 `KEY_VAULTS_SECRET`；同步 `README.md`、`hermes_agent/README.md`、`hermes_agent/CHANGELOG.md`、`INSTALL.md`、`docs/ARCHITECTURE.md`、`docs/AI_MAINTENANCE.md`。
+  4. **安全加固、HA 实体过滤与 CI 门禁**：`configure.py` 改为生成 32 字节随机 `HERMES_DASHBOARD_SESSION_TOKEN`（自动轮换旧版硬编码字符串），`run.sh` 动态渲染 `/tmp/nginx.conf`（0600）；`config.yaml` 与翻译文件新增 `hass_home_channel`、`hass_entity_allowlist`、`hass_entity_denylist`、`hass_max_entities`；`build-images.yml` 增加 `smoke-test` 容器实测门禁与 GHA Buildx 缓存。
+  5. **文档与子插件同步**：扩展 `lint.yml` 检查范围；持久化 `lobe_chat` 的 `KEY_VAULTS_SECRET`；同步 `README.md`、`hermes_agent/README.md`、`hermes_agent/CHANGELOG.md`、`hermes_agent/DOCS.md`、`INSTALL.md`、`docs/ARCHITECTURE.md`、`docs/AI_MAINTENANCE.md`。
 - **回滚点**：`git reset --hard 9009cdd`
 
 ## [2026-09-24T01:25:00+08:00] refactor: 全面清除冗余代码并引入 tini 根除僵尸进程 (2026.9.24.2)

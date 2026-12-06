@@ -14,8 +14,90 @@ permissions:
   packages: write
 
 jobs:
+  smoke-test:
+    name: Build & smoke test (amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract version
+        run: |
+          VERSION=$(grep '^version:' hermes_agent/config.yaml | awk -F '"' '{print $2}')
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Current Version: $VERSION"
+
+      - name: Build local amd64 image for smoke test
+        uses: docker/build-push-action@v5
+        with:
+          context: hermes_agent
+          file: hermes_agent/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          build-args: |
+            BUILD_FROM=nousresearch/hermes-agent:v0.23.6
+            BUILD_VERSION=${{ env.VERSION }}
+            BUILD_ARCH=amd64
+          tags: hermes-agent-ha-smoke:test
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,mode=max,scope=amd64
+
+      - name: Run container smoke test
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker rm -f hermes-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          mkdir -p /tmp/smoke-data /tmp/smoke-config
+          cat > /tmp/smoke-data/options.json <<'EOF'
+          {"openai_base_url":"https://api.1234r.com/v1","openai_api_key":"sk-smoke-test","auth_mode":"api_key","watch_domains":["light"],"hass_max_entities":100}
+          EOF
+
+          docker run -d --name hermes-smoke \
+            -e SUPERVISOR_TOKEN=smoke-test-token \
+            -v /tmp/smoke-data:/data \
+            -v /tmp/smoke-config:/config \
+            hermes-agent-ha-smoke:test
+
+          ready=0
+          for i in $(seq 1 45); do
+            if docker exec hermes-smoke curl -fsS http://127.0.0.1:8099/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Smoke test container failed /health check within 45s"
+            docker logs hermes-smoke || true
+            exit 1
+          fi
+
+          docker exec hermes-smoke sh -eu -c '
+            grep -q "hermes-agent-ha-addon: supervisor WS URL patch" /opt/hermes/plugins/homeassistant/adapter.py
+            test -f /tmp/nginx.conf
+            ! grep -q "__HERMES_SESSION_TOKEN__" /tmp/nginx.conf
+            test "$(stat -c %U /tmp/hermes-runtime)" = "hermes"
+            grep -q "HERMES_DASHBOARD_SESSION_TOKEN=" /config/.hermes/.env
+            ! grep -q "hermes-ha-addon-persistent-session-token-v1" /config/.hermes/.env
+            grep -q "HASS_MAX_ENTITIES=\"100\"" /config/.hermes/.env
+          ' || {
+            echo "::error::Container state verification failed"
+            docker logs hermes-smoke || true
+            exit 1
+          }
+          echo "Smoke test passed!"
+
   build:
     name: Build ${{ matrix.arch }} image
+    needs: smoke-test
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,3 +148,5 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/hermes-agent-${{ matrix.arch }}:latest
             ghcr.io/${{ github.repository_owner }}/hermes-agent-${{ matrix.arch }}:${{ env.VERSION }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}

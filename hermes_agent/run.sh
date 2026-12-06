@@ -59,13 +59,15 @@ if [ "${HERMES_ADDON_CONFIGURED:-}" != "1" ]; then
   python3 /opt/hermes-ha-scripts/configure.py
 fi
 
-# ── 固定持久化的 Dashboard 会话 Token（与 nginx.conf 完全一致）─────────────
-export HERMES_DASHBOARD_SESSION_TOKEN="${HERMES_DASHBOARD_SESSION_TOKEN:-hermes-ha-addon-persistent-session-token-v1}"
-
 set -a
 . "${HERMES_HOME}/.env"
 set +a
 unset MESSAGING_CWD
+
+if [ -z "${HERMES_DASHBOARD_SESSION_TOKEN:-}" ]; then
+  echo "[run.sh] ERROR: HERMES_DASHBOARD_SESSION_TOKEN missing after configure.py" >&2
+  exit 1
+fi
 
 # ── 启动 hermes dashboard（127.0.0.1:9120）────────────────────────────────
 echo "[run.sh] Starting hermes dashboard on 127.0.0.1:9120..."
@@ -81,11 +83,21 @@ else
   echo "[run.sh] hermes dashboard started (PID ${DASH_PID})"
 fi
 
-# ── 启动 nginx（Ingress 8099 + LAN 9119）─────────────────────────────────
-echo "[run.sh] Starting nginx (Ingress :8099, LAN :9119)..."
+# ── 渲染动态 nginx 配置并启动（Ingress 8099 + LAN 9119）──────────────────
+echo "[run.sh] Rendering /tmp/nginx.conf and starting nginx (Ingress :8099, LAN :9119)..."
 mkdir -p /tmp/nginx_client_body /tmp/nginx_proxy_temp /tmp/nginx_fastcgi_temp /tmp/nginx_uwsgi_temp /tmp/nginx_scgi_temp 2>/dev/null || true
 touch /tmp/nginx_error.log 2>/dev/null || true
-nginx -c /etc/nginx/nginx.conf &
+python3 - <<'PY'
+import os
+from pathlib import Path
+
+src = Path("/etc/nginx/nginx.conf").read_text(encoding="utf-8")
+rendered = src.replace("__HERMES_SESSION_TOKEN__", os.environ["HERMES_DASHBOARD_SESSION_TOKEN"])
+out = Path("/tmp/nginx.conf")
+out.write_text(rendered, encoding="utf-8")
+out.chmod(0o600)
+PY
+nginx -c /tmp/nginx.conf &
 NGINX_PID=$!
 sleep 0.5
 if ! kill -0 "${NGINX_PID}" 2>/dev/null; then
