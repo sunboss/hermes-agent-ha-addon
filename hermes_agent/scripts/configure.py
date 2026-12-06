@@ -320,7 +320,7 @@ def main() -> int:
     env_map["HASS_URL"] = "http://supervisor/core"
     env_map["SUPERVISOR_TOKEN"] = os.environ.get("SUPERVISOR_TOKEN", "")
     env_map["HASS_TOKEN"] = os.environ.get("SUPERVISOR_TOKEN", "")
-    env_map["HERMES_HOME"] = str(hermes_home)
+    env_map.pop("HERMES_HOME", None)
     env_map["HERMES_STATE_ROOT"] = str(addon_state_root)
 
     for opt_key, env_key in (

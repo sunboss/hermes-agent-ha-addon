@@ -114,6 +114,12 @@ if [ -f "${HERMES_INSTALL_DIR}/tools/skills_sync.py" ]; then
   "${HERMES_PYTHON}" "${HERMES_INSTALL_DIR}/tools/skills_sync.py" || true
 fi
 
+# ── 确保预装并已修补的官方 homeassistant 插件落盘到 HERMES_HOME/plugins/ ───────
+if [ -d "${HERMES_INSTALL_DIR}/plugins/homeassistant" ] && [ ! -f "${HERMES_HOME}/plugins/homeassistant/adapter.py" ]; then
+  mkdir -p "${HERMES_HOME}/plugins"
+  cp -a "${HERMES_INSTALL_DIR}/plugins/homeassistant" "${HERMES_HOME}/plugins/homeassistant"
+fi
+
 # ── 为用户目录中可能安装的 homeassistant 插件打上 Supervisor WS 补丁 ─────────
 "${HERMES_PYTHON}" /opt/hermes-ha-patches/ha_ws_url.py || true
 

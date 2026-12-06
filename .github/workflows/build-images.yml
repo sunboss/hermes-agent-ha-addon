@@ -82,6 +82,7 @@ jobs:
 
           docker exec hermes-smoke sh -eu -c '
             grep -q "hermes-agent-ha-addon: supervisor WS URL patch" /opt/hermes/plugins/homeassistant/adapter.py
+            grep -q "hermes-agent-ha-addon: supervisor WS URL patch" /config/.hermes/plugins/homeassistant/adapter.py
             test -f /tmp/nginx.conf
             ! grep -q "__HERMES_SESSION_TOKEN__" /tmp/nginx.conf
             test "$(stat -c %U /tmp/hermes-runtime)" = "hermes"
