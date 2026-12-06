@@ -11,32 +11,19 @@
 
 Use a narrow first-run setup:
 
-- `llm_model`: defaults to `gpt-5.4` (pairs with the built-in OpenAI Codex
-  ChatGPT-account web login).  **Must be an agentic / tool-calling model**:
-  `gpt-5.4`, `gpt-4o`, `o3`, `o4-mini`, `claude-opus-4-6`,
-  `claude-sonnet-4-6`, `gemini-2.5-pro`, `deepseek-v3`, `grok-4`, etc.
-  **Do NOT use** `NousResearch/Hermes-*` (rejected by upstream), Llama
-  base, or Mistral base.
-- `auth_mode`: `web_login` (default) uses the ChatGPT-account bridge;
-  attach your account by running `hermes auth login openai-codex` from
-  the ttyd terminal once after first boot.  Switch to `api_key` if you
-  prefer passing `openai_api_key` or `openrouter_api_key` directly.
-- `openai_api_key` + `openai_base_url`: use for OpenAI, Azure OpenAI, or
-  any OpenAI-compatible endpoint (incl. Anthropic via an OpenAI shim).
-- `openrouter_api_key`: if using OpenRouter.
-- `huggingface_api_key` / `hf_base_url`: optional, only useful once
-  upstream Hermes Agent supports HuggingFace-hosted agentic models
-  directly.  Not recommended for initial setup.
-- `auth_provider`: leave `openai_web` for the browser-login path
-- `auth_storage_path`: leave `/data/auth` unless you need a custom persistent location
-- `openai_oauth_client_id`: required only for `auth_mode=web_login`
-- `openai_oauth_redirect_uri`: keep the default loopback callback unless your OAuth client is registered differently
-- `openai_oauth_scopes`: keep the default unless your provider setup requires a different scope set
-- `terminal_backend`: start with `local` unless you specifically need another Hermes backend
-- `watch_domains`: start with `climate`, `binary_sensor`, or `light`
-- `watch_all`: keep `false`
-- `cooldown_seconds`: leave `30`
-- `api_server_key`: optional, only if you want to override the auto-generated key used by the built-in Web UI proxy
+- `llm_model`: leave empty to auto-detect from your gateway `/v1/models` (defaults to `gemini-3.8-flash-high` if unavailable), or set an explicit agentic / tool-calling model such as `gemini-3.8-flash-high`, `deepseek-v3`, `claude-3-5-sonnet`, `gpt-4o`, `gemini-2.5-pro`.
+  **Do NOT use** base models without tool-calling support.
+- `auth_mode`: `api_key` (default) uses `openai_api_key` + `openai_base_url` (or `openrouter_api_key`).
+- `openai_base_url`: OpenAI-compatible API endpoint (default `https://api.1234r.com/v1`).
+- `openai_api_key`: your API key for `openai_base_url`.
+- `openrouter_api_key`: optional, if using OpenRouter.
+- `auth_storage_path`: keep `/config/auth` (persisted under `app_config` `/config`).
+- `terminal_backend`: start with `local` unless you specifically need another Hermes backend.
+- `watch_domains`: start with `climate`, `binary_sensor`, or `light`.
+- `watch_all`: keep `false`.
+- `cooldown_seconds`: leave `30`.
+- `messaging_cwd`: keep `/config/workspace`.
+- `api_server_key`: optional, to protect the port `8642` OpenAI-compatible API server.
 
 ## First boot validation
 

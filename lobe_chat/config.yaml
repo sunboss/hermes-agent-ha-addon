@@ -1,6 +1,6 @@
 name: "LobeChat"
 description: "Modern, open-source AI chat framework with plugin system, TTS, and multi-modal support for Home Assistant."
-version: "2026.9.22.5"
+version: "2026.12.6.0"
 slug: "lobe_chat"
 init: false
 startup: "application"
@@ -18,7 +18,8 @@ ports:
 ports_description:
   3210/tcp: "LobeChat Web UI port"
 map:
-  - app_config:rw
+  - type: app_config
+    read_only: false
 options:
   openai_proxy_url: "https://api.1234r.com/v1"
   openai_api_key: ""

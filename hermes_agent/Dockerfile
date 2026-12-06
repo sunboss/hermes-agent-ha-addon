@@ -1,5 +1,5 @@
-ARG BUILD_VERSION="2026.9.30.1"
-ARG BUILD_FROM="nousresearch/hermes-agent:v2026.9.24"
+ARG BUILD_VERSION="2026.12.6.0"
+ARG BUILD_FROM="nousresearch/hermes-agent:v0.23.6"
 
 FROM ${BUILD_FROM}
 
@@ -14,6 +14,7 @@ RUN printf '[Dockerfile] BUILD_FROM=%s  BUILD_ARCH=%s  HOST_ARCH=%s\n' \
 
 ENV HERMES_INSTALL_DIR=/opt/hermes
 ENV HERMES_STATE_ROOT=/config
+ENV HERMES_WRITE_SAFE_ROOT=/config
 ENV HERMES_HOME=/config/.hermes
 ENV HOME=/config
 ENV PATH=/opt/hermes/.venv/bin:$PATH
@@ -28,8 +29,9 @@ LABEL \
   io.hass.url="https://github.com/sunboss/hermes-agent-ha-addon" \
   io.hass.arch="aarch64|amd64"
 
-# 安装 nginx 与 tini（tini 作为 PID 1 自动回收孤儿/僵尸进程）
-RUN apt-get update && apt-get install -y --no-install-recommends nginx tini && \
+# 安装 nginx 与真实 tini（清理上游 tini-shim 后安装，tini 作为 PID 1 自动回收孤儿/僵尸进程）
+RUN rm -f /usr/bin/tini && \
+    apt-get update && apt-get install -y --no-install-recommends nginx tini && \
     rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
@@ -47,6 +49,14 @@ RUN set -eux; \
       >/etc/profile.d/hermes.sh; \
     chmod 644 /etc/profile.d/hermes.sh
 
+# 预装固定版本的官方 homeassistant 插件（v2.0.4），避免运行期联网拉取不稳定
+ARG HA_PLUGIN_SHA="f814c83d070944b376f16b20379867d64cef3d4b"
+RUN set -eu; \
+    curl -fsSL --retry 3 "https://github.com/NousResearch/hermes-official-plugins/archive/${HA_PLUGIN_SHA}.tar.gz" -o /tmp/ha-plugins.tar.gz && \
+    mkdir -p /opt/hermes/plugins/homeassistant && \
+    tar -xzf /tmp/ha-plugins.tar.gz -C /opt/hermes/plugins/homeassistant --strip-components=2 "hermes-official-plugins-${HA_PLUGIN_SHA}/homeassistant" && \
+    rm -f /tmp/ha-plugins.tar.gz
+
 # 拷贝精简后的辅助脚本与补丁
 COPY --chmod=0755 scripts/ /opt/hermes-ha-scripts/
 COPY patches/ /opt/hermes-ha-patches/
@@ -55,7 +65,6 @@ COPY patches/ /opt/hermes-ha-patches/
 RUN /opt/hermes/.venv/bin/python3 /opt/hermes-ha-patches/ha_ws_url.py
 RUN /opt/hermes/.venv/bin/python3 /opt/hermes-ha-patches/pty_auth_bypass.py
 RUN /opt/hermes/.venv/bin/python3 /opt/hermes-ha-patches/ingress_chunk_path.py
-RUN /opt/hermes/.venv/bin/python3 /opt/hermes-ha-scripts/patch-web-dist.py /opt/hermes/hermes_cli/web_dist/index.html
 
 # 拷贝 nginx 与启动脚本
 COPY rootfs/etc/nginx/nginx.conf /etc/nginx/nginx.conf

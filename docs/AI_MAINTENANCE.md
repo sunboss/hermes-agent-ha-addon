@@ -5,15 +5,12 @@ This file is the first thing future AI maintainers should read after cloning
 
 ## Current Target State
 
-- Add-on version: `2026.8.31.0`
-- Upstream image: `nousresearch/hermes-agent:v2026.8.27`
-- Upstream Hermes release: `v0.20.6`
-- HAOS verification: pending
-- Prior known-good add-on version: `2026.5.20.0`
-- Prior known-good upstream image: `nousresearch/hermes-agent:v2026.5.16`
-- Main branch latest required fixes:
-  - `a4a2ab2` — render HAOS `/data/options.json` before dropping privileges.
-  - `77c91f5` — record HAOS startup verification.
+- Add-on version: `2026.12.6.0`
+- Upstream image: `nousresearch/hermes-agent:v0.23.6`
+- Upstream Hermes release: `v0.23.6`
+- HAOS target: Core `2026.12.0` / Supervisor `2026.12.0` / OS `18.4`
+- Prior known-good add-on version: `2026.9.30.1`
+- Prior known-good upstream image: `nousresearch/hermes-agent:v2026.9.24`
 - Repository URL: `https://github.com/sunboss/hermes-agent-ha-addon`
 
 ## Maintenance Entry Points
@@ -38,13 +35,13 @@ Read these in order:
 - Do not run `hermes gateway` as root in the official upstream image.
   Upstream v0.14.0 refuses this.
 - In `run.sh`, keep the order:
-  1. root creates `/config` directories.
-  2. root runs `configure.py` while `/data/options.json` is readable.
-  3. root `chown -R hermes:hermes /config`.
-  4. `gosu hermes`.
-  5. `hermes` user starts ttyd, Ingress UI, dashboard, skills sync, gateway.
-- Do not use `/usr/bin/tini` on upstream `v2026.6.19+`; it is an s6 `/init`
-  symlink and exits with `-g: not found` if given legacy tini flags.
+  1. root creates `/config` directories and `/tmp/hermes-runtime`.
+  2. root runs `configure.py` while `/data/options.json` is readable, and applies `pty_auth_bypass.py` & `ingress_chunk_path.py`.
+  3. root `chown -R hermes:hermes /config /tmp/hermes-runtime /tmp/nginx_*`.
+  4. `gosu hermes` (or `s6-setuidgid` fallback).
+  5. `hermes` user starts `hermes dashboard` (`127.0.0.1:9120`), `nginx` (`8099`/`9119`), `skills_sync.py`, `ha_ws_url.py`, and `exec hermes gateway run`.
+- `Dockerfile` removes the upstream `/usr/bin/tini` s6-shim before installing real `tini` via `apt-get`, so `ENTRYPOINT ["/usr/bin/tini", "--", "/run.sh"]` works cleanly as PID 1 reaper, and sets `HERMES_WRITE_SAFE_ROOT=/config`.
+- `Dockerfile` bakes the pinned official `homeassistant` plugin (`v2.0.4`, SHA `f814c83d070944b376f16b20379867d64cef3d4b`) into `/opt/hermes/plugins/homeassistant` and patches it via `ha_ws_url.py`.
 - Keep `run.sh` privilege drop compatible with both `gosu` and
   `/command/s6-setuidgid`; upstream `v2026.6.19+` may not ship `gosu`, and s6
   tools may not be on `PATH`.

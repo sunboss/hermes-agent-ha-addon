@@ -1,5 +1,13 @@
 # Changelog / 更新日志
 
+## [2026.12.6.0] - 2026-12-06
+- **升级上游基底至 `nousresearch/hermes-agent:v0.23.6` 并适配 HAOS 2026.12**：
+  1. **HAOS 2026.12 兼容优化**：`config.yaml` 迁移为新版结构化 `map: [{type: app_config, read_only: false}]`，消除 Supervisor 弃用警告；`nginx.conf` 新增 `8099` 专用 `/health -> /api/status` 健康检查路由、隐藏 `X-Frame-Options`、并将 `access_log` 设为 `off` 防止容器 `/tmp` 日志无限膨胀。
+  2. **上游镜像与 CI 升级**：将 `Dockerfile` 与 GitHub Actions (`build-images.yml`) 基础镜像统一升级至官方稳定版 `nousresearch/hermes-agent:v0.23.6`，设置 `HERMES_WRITE_SAFE_ROOT=/config`，并清理上游 `tini-shim` 后安装真实 `tini`。
+  3. **适配 Home Assistant 插件化架构**：在构建期固定预装官方 `homeassistant` 插件（`v2.0.4`），更新 `ha_ws_url.py` 支持 `session.ws_connect(...)` 与 `${HERMES_HOME}/plugins/homeassistant/adapter.py` 运行期兜底补丁。
+  4. **升级 Ingress/PTY 补丁并移除过时脚本**：更新 `pty_auth_bypass.py` 适配 `v0.23.6` 的 `_consume_ws_ticket` 与 `generation_of(token)`；更新 `ingress_chunk_path.py` 无损保留 `{surface_js}` 与 `theme_bootstrap` 并使用通用正则修补动态 chunk 路径；移除不再需要的 `patch-web-dist.py` 与 `configure.py` 中的 `ttyd` 遗留字段。
+  5. **同步同仓子插件与文档**：同步 `lobe_chat`、`next_chat` 至 `2026.12.6.0`（含 `app_config` 与 `lobe_chat` `KEY_VAULTS_SECRET` 持久化），更新 `lint.yml` 与全套文档。
+
 ## [2026.9.30.1] - 2026-09-30
 - **上游更新**：跟进官方 `nousresearch/hermes-agent` 至 `v2026.9.24`（上一版为 `v2026.9.21`），add-on 自身补丁链（Ingress 代理、Vite chunk 修复、tini 等）保持不变。
 

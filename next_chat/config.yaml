@@ -1,6 +1,6 @@
 name: "NextChat"
 description: "Lightweight, cross-platform ChatGPT/LLM UI with Hermes Agent direct integration."
-version: "2026.9.22.5"
+version: "2026.12.6.0"
 slug: "next_chat"
 init: false
 startup: "application"
@@ -18,7 +18,8 @@ ports:
 ports_description:
   3000/tcp: "NextChat Web UI port"
 map:
-  - app_config:rw
+  - type: app_config
+    read_only: false
 options:
   base_url: "https://api.1234r.com/v1"
   api_key: ""

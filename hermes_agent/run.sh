@@ -19,6 +19,7 @@ set -euo pipefail
 
 export CONFIG_PATH=/data/options.json
 export ADDON_STATE_ROOT=/config
+export HERMES_WRITE_SAFE_ROOT="${ADDON_STATE_ROOT}"
 export HERMES_HOME="${ADDON_STATE_ROOT}/.hermes"
 export HOME="${ADDON_STATE_ROOT}"
 export HERMES_INSTALL_DIR=/opt/hermes
@@ -33,9 +34,9 @@ if [ "$(id -u)" = "0" ] && [ "${HERMES_ADDON_PRIVILEGE_DROPPED:-}" != "1" ]; the
   python3 /opt/hermes-ha-scripts/configure.py
   python3 /opt/hermes-ha-patches/pty_auth_bypass.py || true
   python3 /opt/hermes-ha-patches/ingress_chunk_path.py || true
-  python3 /opt/hermes-ha-scripts/patch-web-dist.py /opt/hermes/hermes_cli/web_dist/index.html || true
 
-  chown -R hermes:hermes "${ADDON_STATE_ROOT}" /tmp/nginx_* 2>/dev/null || \
+  mkdir -p /tmp/hermes-runtime && chmod 0700 /tmp/hermes-runtime
+  chown -R hermes:hermes "${ADDON_STATE_ROOT}" /tmp/hermes-runtime /tmp/nginx_* 2>/dev/null || \
     echo "[run.sh] WARNING: chown failed; continuing" >&2
 
   export HERMES_ADDON_PRIVILEGE_DROPPED=1
@@ -83,7 +84,7 @@ fi
 # ── 启动 nginx（Ingress 8099 + LAN 9119）─────────────────────────────────
 echo "[run.sh] Starting nginx (Ingress :8099, LAN :9119)..."
 mkdir -p /tmp/nginx_client_body /tmp/nginx_proxy_temp /tmp/nginx_fastcgi_temp /tmp/nginx_uwsgi_temp /tmp/nginx_scgi_temp 2>/dev/null || true
-touch /tmp/nginx_error.log /tmp/nginx_access.log 2>/dev/null || true
+touch /tmp/nginx_error.log 2>/dev/null || true
 nginx -c /etc/nginx/nginx.conf &
 NGINX_PID=$!
 sleep 0.5
@@ -99,6 +100,9 @@ fi
 if [ -f "${HERMES_INSTALL_DIR}/tools/skills_sync.py" ]; then
   python3 "${HERMES_INSTALL_DIR}/tools/skills_sync.py" || true
 fi
+
+# ── 为用户目录中可能安装的 homeassistant 插件打上 Supervisor WS 补丁 ─────────
+python3 /opt/hermes-ha-patches/ha_ws_url.py || true
 
 # ── 启动 hermes gateway（前台运行）──────────────────────────────────────
 echo "[run.sh] Starting Hermes Agent gateway (HERMES_HOME=${HERMES_HOME})..."

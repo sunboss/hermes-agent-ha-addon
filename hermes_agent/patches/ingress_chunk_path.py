@@ -10,6 +10,7 @@ Consolidates all web_server_dashboard.py and Vite bundle patches in one place:
 from __future__ import annotations
 import glob
 import pathlib
+import re
 import sys
 
 
@@ -26,49 +27,43 @@ def patch() -> int:
             content = content.replace(old_head, new_head, 1)
 
         # 1b. Inject navigator.locks polyfill, vite:preloadError handler & trailing-slash history proxy
+        # Preserve upstream bootstrap_script (including surface_js / theme_bootstrap in v0.23.6+)
         if "replaceState" not in content:
-            idx1 = content.find("bootstrap_script = (")
-            idx2 = content.find("theme_bootstrap = _render_active_theme_bootstrap_css()")
-            if idx1 != -1 and idx2 != -1:
-                line_start1 = content.rfind("\n", 0, idx1) + 1
-                line_start2 = content.rfind("\n", 0, idx2) + 1
-
-                clean_code = '''        bootstrap_script = (
-            f"<script>{token_js}"
-            f"window.__HERMES_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
-            f'window.__HERMES_BASE_PATH__="{prefix}";'
-            f"window.__HERMES_AUTH_REQUIRED__={'true' if gated else 'false'};"
-            f"window.__HERMES_INITIAL_PROFILE__={initial_profile_js};"
-            f"window.__HERMES_DASHBOARD_PROFILE__={serving_profile_js};"
-            f"</script>"
-        )
-        ingress_shim = (
-            "<script>"
-            "if(!navigator.locks){navigator.locks={request:function(n,o,c){var fn=typeof o==='function'?o:c;return Promise.resolve(fn?fn({name:n}):null);}};} "
-            "window.addEventListener('vite:preloadError',function(e){e.preventDefault();}); "
-            "(function(){var b=window.__HERMES_BASE_PATH__;if(b){['pushState','replaceState'].forEach(function(m){var orig=history[m];history[m]=function(s,t,u){if(typeof u==='string'&&(u===b||u.indexOf(b+'?')===0)){u=b+'/'+u.slice(b.length);}return orig.call(this,s,t,u);};});}})(); "
-            "</script>"
-        )
-        bootstrap_script = bootstrap_script + ingress_shim
-        if prefix:
-            for attr in ('href="/assets/', 'src="/assets/', 'href="/favicon.ico"', 'href="/fonts/',
-                         'href="/ds-assets/', 'src="/ds-assets/'):
-                html = html.replace(attr, attr.replace('"/', f'"{prefix}/', 1))
-'''
-                content = content[:line_start1] + clean_code + content[line_start2:]
+            anchor = "        if prefix:\n            # Rewrite absolute asset URLs"
+            fallback_anchor = "        theme_bootstrap = _render_active_theme_bootstrap_css()"
+            shim_code = (
+                "        ingress_shim = (\n"
+                "            \"<script>\"\n"
+                "            \"if(!navigator.locks){navigator.locks={request:function(n,o,c){var fn=typeof o==='function'?o:c;return Promise.resolve(fn?fn({name:n}):null);}};} \"\n"
+                "            \"window.addEventListener('vite:preloadError',function(e){e.preventDefault();}); \"\n"
+                "            \"(function(){var b=window.__HERMES_BASE_PATH__;if(b){['pushState','replaceState'].forEach(function(m){var orig=history[m];history[m]=function(s,t,u){if(typeof u==='string'&&(u===b||u.indexOf(b+'?')===0)){u=b+'/'+u.slice(b.length);}return orig.call(this,s,t,u);};});}})(); \"\n"
+                "            \"</script>\"\n"
+                "        )\n"
+                "        bootstrap_script = bootstrap_script + ingress_shim\n"
+            )
+            if anchor in content:
+                content = content.replace(anchor, shim_code + anchor, 1)
+            elif fallback_anchor in content:
+                content = content.replace(fallback_anchor, shim_code + fallback_anchor, 1)
 
         dash_path.write_text(content, encoding="utf-8")
         print("[ingress_chunk_path] Patched web_server_dashboard.py successfully.")
 
-    # 2. Patch Vite Xt() helper in react-vendor-*.js
-    for fpath in glob.glob("/opt/hermes/hermes_cli/web_dist/assets/react-vendor-*.js"):
+    # 2. Patch Vite/Rolldown dynamic asset path builder across web_dist/assets/*.js
+    xt_pattern = re.compile(r'([A-Za-z_$][\w$]*)=function\((\w+)\)\{return([`\'"])/\3\+\2\}')
+    for fpath in glob.glob("/opt/hermes/hermes_cli/web_dist/assets/*.js"):
         p = pathlib.Path(fpath)
         c = p.read_text(encoding="utf-8")
-        old_xt = "Xt=function(e){return`/`+e}"
-        new_xt = "Xt=function(e){let b=(typeof window<`u`&&window.__HERMES_BASE_PATH__)||``;return(b?b.replace(/\\/+$/,``):``)+`/`+e.replace(/^\\/+/,``)}"
-        if old_xt in c:
-            p.write_text(c.replace(old_xt, new_xt, 1), encoding="utf-8")
-            print(f"[ingress_chunk_path] Patched Vite Xt() in {p.name}.")
+        if "__HERMES_BASE_PATH__" in c:
+            continue
+        new_c, count = xt_pattern.subn(
+            r'\1=function(\2){let _b=(typeof window<"u"&&window.__HERMES_BASE_PATH__)||"";return(_b?_b.replace(/\/+$/,""):"")+"/"+(\2).replace(/^\/+/,"")}',
+            c,
+            count=1,
+        )
+        if count > 0:
+            p.write_text(new_c, encoding="utf-8")
+            print(f"[ingress_chunk_path] Patched Vite dynamic chunk helper in {p.name}.")
 
     return 0
 

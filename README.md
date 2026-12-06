@@ -24,11 +24,11 @@
 - **开放 API 服务**：开放 `8642` 端口（OpenAI 格式标准接口），支持外部客户端（如 Open WebUI）直接接入。
 - **精简高可靠架构**：剔除冗余命令行终端（ttyd），大幅缩短镜像构建时间并节约运行内存。
 - **彻底解决 WebSocket 握手 403 阻断**：全自动清洗并伪装 Origin 请求头，保障打字机实时流式对话畅通无阻。
-- **数据持久化安全**：遵循 Home Assistant 标准 `addon_config:rw` 规范，所有模型配置、会话记录与 API 凭据持久保存在 `/config/.hermes/`。
+- **数据持久化安全**：遵循 Home Assistant 标准 `app_config`（`read_only: false`）规范，所有模型配置、会话记录与 API 凭据持久保存在 `/config/.hermes/`。
 
 **当前版本**：
-- Add-on: `2026.9.30.1`
-- Upstream Hermes: `v2026.9.24`
+- Add-on: `2026.12.6.0`
+- Upstream Hermes: `v0.23.6`
 
 ### 快速安装步骤
 1. 在 Home Assistant 中进入 **配置 (Settings) -> 加载项 (Add-ons) -> 加载项商店 (Add-on Store)**；
@@ -50,11 +50,11 @@ This repository provides an official `Hermes Agent` add-on tailored for Home Ass
 - **OpenAI-Compatible API (Port 8642)**: Standardized API service exposed on port `8642`, enabling easy integration with external clients (e.g., Open WebUI).
 - **Streamlined Architecture**: Completely removed redundant external web terminals (ttyd), drastically cutting build times and saving memory.
 - **WebSocket 403 Forbidden Resolved**: Transparent Origin spoofing ensures rock-solid real-time chat streaming.
-- **Safe Data Persistence**: Uses Home Assistant's standard `addon_config:rw` storage layout; all sessions, skills, and configurations persist under `/config/.hermes/`.
+- **Safe Data Persistence**: Uses Home Assistant's standard `app_config` (`read_only: false`) storage layout; all sessions, skills, and configurations persist under `/config/.hermes/`.
 
 **Current Versions**:
-- Add-on: `2026.9.30.1`
-- Upstream Hermes: `v2026.9.24`
+- Add-on: `2026.12.6.0`
+- Upstream Hermes: `v0.23.6`
 
 ### Quick Installation
 1. Navigate to **Settings -> Add-ons -> Add-on Store** in Home Assistant;

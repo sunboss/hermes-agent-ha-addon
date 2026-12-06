@@ -10,72 +10,72 @@
 ## 1. Component overview
 
 ```
-HA Supervisor (Ingress proxy)
-        │  single TCP port 8099
-        ▼
-┌─────────────────────────────────────────────┐
-│  server.py  (Python http.server, port 8099) │  ← our ingress glue
-│  Routes:                                    │
-│   /          → index.html (launcher page)   │
-│   /panel/**  → reverse proxy 127.0.0.1:9119 │
-│   /ttyd/**   → reverse proxy 127.0.0.1:7681 │
-│   /health    → 200 OK                       │
-│   /config-model → reads HERMES_HOME/config.yaml│
-└──────┬──────────────────────┬───────────────┘
-       │                      │
-       ▼                      ▼
-hermes dashboard          ttyd (port 7681)
-(port 9119)               bash -i in /config/workspace
-upstream Hermes Web UI    writable terminal
-       │
-       ▼
-hermes gateway run  (foreground, PID 1 via exec)
-Nous Tool Gateway — manages sessions, HA platform,
-skills, cron, messaging
+HA Supervisor (Ingress proxy)          LAN Direct Browser
+        │  TCP port 8099                       │  TCP port 9119
+        ▼                                      ▼
+┌──────────────────────────────────────────────────────────┐
+│  nginx (supervised under tini, ports 8099 & 9119)        │
+│  • /health (8099) → 127.0.0.1:9120/api/status            │
+│  • Rewrites Host/Origin to 127.0.0.1:9120                │
+│  • Forwards X-Forwarded-Prefix & X-Hermes-Session-Token  │
+│  • Hides X-Frame-Options (8099) & disables buffering     │
+└───────────────────────────┬──────────────────────────────┘
+                            │
+                            ▼
+                hermes dashboard (127.0.0.1:9120)
+                upstream Hermes Web UI + PTY/Webapp sockets
+                            │
+                            ▼
+                hermes gateway run (foreground)
+                Nous Tool Gateway — sessions, HA plugin,
+                skills, cron, messaging (API server on 8642)
 ```
 
 ---
 
-## 2. Process startup order (run.sh)
+## 2. Process startup order (run.sh under tini PID 1)
 
-1. Export env vars (`ADDON_STATE_ROOT`, `HERMES_HOME`, `HOME`, …)
-2. `mkdir -p` persistent dirs
-3. Python inline block — reads `/data/options.json`, writes
-   `HERMES_HOME/.env` and `HERMES_HOME/config.yaml`
-4. `source HERMES_HOME/.env` (set -a / set +a)
-5. `unset MESSAGING_CWD` (belt-and-suspenders, see UPGRADE_LOG §v0.10.4)
-6. Start **ttyd** on port 7681 in background
-7. Start **server.py** in background
-8. Start **hermes dashboard** on 127.0.0.1:9119 in background
-9. Run **skills_sync.py** (bundles built-in skills into HERMES_HOME)
-10. `exec hermes gateway run` — replaces shell; becomes the main process
+1. `tini` starts `/run.sh` as PID 1 reaper (`ENTRYPOINT ["/usr/bin/tini", "--", "/run.sh"]`).
+2. Root phase:
+   - Export `HERMES_WRITE_SAFE_ROOT=/config`, `HERMES_HOME=/config/.hermes`, `HOME=/config`
+   - `mkdir -p` persistent dirs under `/config` and `/config/.hermes`
+   - Run `configure.py` (reads `/data/options.json`, writes `HERMES_HOME/.env` and `config.yaml`)
+   - Apply `pty_auth_bypass.py` and `ingress_chunk_path.py`
+   - Create `/tmp/hermes-runtime` (`0700`) and `chown -R hermes:hermes /config /tmp/hermes-runtime /tmp/nginx_*`
+   - Drop privileges to `hermes` via `gosu` (or `s6-setuidgid` fallback)
+3. Non-root (`hermes`) phase:
+   - Export persistent `HERMES_DASHBOARD_SESSION_TOKEN` (aligned with `nginx.conf`)
+   - Source `HERMES_HOME/.env` and `unset MESSAGING_CWD`
+   - Start `hermes dashboard --host 127.0.0.1 --port 9120 --no-open` in background
+   - Start `nginx -c /etc/nginx/nginx.conf` in background
+   - Run `skills_sync.py` (incremental sync; preserves user skills)
+   - Run `ha_ws_url.py` (ensures any user-installed `homeassistant` plugin copy under `HERMES_HOME/plugins/` is also patched)
+   - `exec hermes gateway run` — replaces shell; becomes main foreground process
 
-> **CRITICAL:** Do NOT call `/opt/hermes/docker/entrypoint.sh`.
-> It hardcodes `HERMES_HOME=/opt/data`, overwriting our export and
-> wiping auth state.  See `UPGRADE_LOG.md §v0.9.9` and
-> `memory/project_hermes_addon_hermes_home_landmine.md`.
+> **CRITICAL:** Do NOT call `/opt/hermes/docker/entrypoint.sh` or s6 `/init`.
+> Upstream sets `HERMES_HOME=/opt/data` and `HERMES_WRITE_SAFE_ROOT=/opt/data`;
+> our `Dockerfile` and `run.sh` override both to `/config`.
 
 ---
 
-## 3. Persistent storage layout (v0.11+)
+## 3. Persistent storage layout (HAOS 2026.12+)
 
-Map type: **`addon_config:rw`** — container `/config` ↔ host
-`/addon_configs/<slug>_hermes_agent/` (HA 2023.11+ standard, isolated
-per add-on, survives uninstall).
+Map type: **`type: app_config` (`read_only: false`)** — container `/config` ↔ host
+`/addon_configs/<slug>_hermes_agent/` (isolated per app, survives updates).
 
 ```
-/config/                          ← addon_config:rw mount root
+/config/                          ← app_config mount root
 ├── .hermes/                      ← HERMES_HOME (Hermes state)
-│   ├── .env                      ← generated by run.sh on every boot
-│   ├── config.yaml               ← generated by run.sh on every boot
+│   ├── .env                      ← generated by configure.py on every boot
+│   ├── config.yaml               ← generated by configure.py on every boot
 │   ├── SOUL.md                   ← agent personality (seeded from upstream)
+│   ├── plugins/                  ← optional user-installed/updated plugins
 │   ├── sessions/                 ← conversation history
 │   ├── memories/                 ← agent long-term memory
 │   ├── skills/                   ← bundled + user skills
 │   ├── hooks/                    ← event hooks
 │   ├── cron/                     ← scheduled tasks
-│   ├── logs/                     ← gateway logs
-│   └── .addon-runtime            ← TTYD_CWD sidecar (bash-only, not exported)
+│   └── logs/                     ← gateway logs
 ├── auth/                         ← AUTH_STORAGE_PATH
 │   └── session.json              ← auth bridge state
 └── workspace/                    ← default terminal cwd / messaging_cwd

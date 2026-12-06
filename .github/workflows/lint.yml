@@ -12,14 +12,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Bash syntax check
-        run: bash -n hermes_agent/run.sh
+      - name: Bash & Node syntax check
+        run: |
+          bash -n hermes_agent/run.sh
+          node --check lobe_chat/entrypoint.js
+          node --check next_chat/entrypoint.js
 
       - name: Python syntax check
         run: |
           python3 -m py_compile hermes_agent/scripts/_fetch.py
           python3 -m py_compile hermes_agent/scripts/configure.py
-          python3 -m py_compile hermes_agent/scripts/patch-web-dist.py
           python3 -m py_compile hermes_agent/patches/ha_ws_url.py
           python3 -m py_compile hermes_agent/patches/ingress_chunk_path.py
           python3 -m py_compile hermes_agent/patches/pty_auth_bypass.py
@@ -28,7 +30,14 @@ jobs:
         run: |
           python3 -c "
           import yaml, glob
-          for f in glob.glob('hermes_agent/**/*.yaml', recursive=True) + glob.glob('hermes_agent/**/*.yml', recursive=True):
+          files = (
+              ['repository.yaml']
+              + glob.glob('hermes_agent/**/*.yaml', recursive=True)
+              + glob.glob('hermes_agent/**/*.yml', recursive=True)
+              + glob.glob('lobe_chat/**/*.yaml', recursive=True)
+              + glob.glob('next_chat/**/*.yaml', recursive=True)
+          )
+          for f in files:
               yaml.safe_load(open(f))
               print('OK:', f)
           "

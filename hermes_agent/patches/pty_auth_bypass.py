@@ -17,6 +17,17 @@ MARKER = "hermes-agent-ha-addon: loopback PTY auth patch"
 
 TARGET = pathlib.Path("/opt/hermes/hermes_cli/web_server_chat.py")
 
+OLD_CODE_V23 = '''    consumed = _consume_ws_ticket(ws, _ignore_rejection, socket) if webapp else None
+    if consumed is not None:
+        return consumed
+    token = ws.query_params.get("token", "")
+    if not token:
+        return "no_credential", "none"
+    if hmac.compare_digest(token.encode(), _SESSION_TOKEN.encode()):
+        track(ws, generation_of(token))
+        return None, "token"
+    return "token_mismatch", "token"'''
+
 OLD_CODE = '''    token = ws.query_params.get("token", "")
     if not token:
         return "no_credential", "none"
@@ -25,7 +36,7 @@ OLD_CODE = '''    token = ws.query_params.get("token", "")
     return "token_mismatch", "token"'''
 
 NEW_CODE = f'''    # {MARKER}
-    # HA Ingress / Loopback: accept connection directly to avoid iframe token mismatch
+    # HA Ingress / Loopback: accept connection directly to avoid iframe token/ticket mismatch
     return None, "token"'''
 
 def patch():
@@ -38,11 +49,13 @@ def patch():
         print("[pty_auth_bypass] Already patched, skipping.")
         return 0
 
-    if OLD_CODE not in content:
+    if OLD_CODE_V23 in content:
+        content = content.replace(OLD_CODE_V23, NEW_CODE, 1)
+    elif OLD_CODE in content:
+        content = content.replace(OLD_CODE, NEW_CODE, 1)
+    else:
         print("[pty_auth_bypass] WARNING: target code block not found in web_server_chat.py")
         return 1
-
-    content = content.replace(OLD_CODE, NEW_CODE, 1)
     TARGET.write_text(content, encoding="utf-8")
     print("[pty_auth_bypass] Successfully patched web_server_chat.py!")
     return 0

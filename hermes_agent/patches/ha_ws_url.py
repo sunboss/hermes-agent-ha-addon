@@ -54,6 +54,9 @@ _PATTERN_DIRECT = re.compile(
     r'^([ \t]*)self\._ws\s*=\s*await\s+self\._session\.ws_connect\(f"\{ws_url\}/api/websocket"(.*)\)\s*$',
     re.MULTILINE,
 )
+_PATTERN_V23_INLINE = re.compile(
+    r'f"\{ws_url\}/api/websocket"',
+)
 
 
 def _replacement(match: re.Match[str]) -> str:
@@ -88,6 +91,12 @@ def patch_file(path: pathlib.Path) -> bool:
     new_src, count = _PATTERN.subn(_replacement, src, count=1)
     if count == 0:
         new_src, count = _PATTERN_DIRECT.subn(_replacement_direct, src, count=1)
+    if count == 0 and _PATTERN_V23_INLINE.search(src):
+        new_src, count = _PATTERN_V23_INLINE.subn(
+            "f\"{ws_url}{'/websocket' if 'supervisor' in (self._hass_url or '') else '/api/websocket'}\"  # " + MARKER,
+            src,
+            count=1,
+        )
 
     if count > 0:
         path.write_text(new_src, encoding="utf-8")
@@ -115,14 +124,22 @@ def main() -> int:
     except Exception:
         pass
 
-    # 2. Search common install paths in Docker container
+    # 2. Search common install & runtime plugin paths in Docker container
+    import os
+    hermes_home = pathlib.Path(os.environ.get("HERMES_HOME", "/config/.hermes"))
+    search_paths = [
+        hermes_home / "plugins/homeassistant/adapter.py",
+        pathlib.Path("/config/.hermes/plugins/homeassistant/adapter.py"),
+    ]
     for base in [pathlib.Path("/opt/hermes"), pathlib.Path("/app"), pathlib.Path(".")]:
-        p1 = base / "plugins/platforms/homeassistant/adapter.py"
-        p2 = base / "gateway/platforms/homeassistant.py"
-        if p1.is_file() and p1 not in candidates:
-            candidates.append(p1)
-        if p2.is_file() and p2 not in candidates:
-            candidates.append(p2)
+        search_paths.extend([
+            base / "plugins/homeassistant/adapter.py",
+            base / "plugins/platforms/homeassistant/adapter.py",
+            base / "gateway/platforms/homeassistant.py",
+        ])
+    for p in search_paths:
+        if p.is_file() and p not in candidates:
+            candidates.append(p)
 
     for c in candidates:
         if patch_file(c):

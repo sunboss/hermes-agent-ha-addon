@@ -36,9 +36,29 @@ if (fs.existsSync(configPath)) {
   }
 }
 
-// Generate persistent or runtime key vault secret
+// Load or persist KEY_VAULTS_SECRET under /config so encrypted vaults survive restarts
+const secretPath = '/config/.key_vaults_secret';
 if (!process.env.KEY_VAULTS_SECRET) {
-  process.env.KEY_VAULTS_SECRET = crypto.randomBytes(32).toString('base64');
+  try {
+    if (fs.existsSync(secretPath)) {
+      const saved = fs.readFileSync(secretPath, 'utf8').trim();
+      if (saved) {
+        process.env.KEY_VAULTS_SECRET = saved;
+      }
+    }
+  } catch (err) {
+    console.warn('[lobe_chat] Could not read persisted KEY_VAULTS_SECRET:', err.message);
+  }
+  if (!process.env.KEY_VAULTS_SECRET) {
+    const generated = crypto.randomBytes(32).toString('base64');
+    process.env.KEY_VAULTS_SECRET = generated;
+    try {
+      fs.mkdirSync('/config', { recursive: true });
+      fs.writeFileSync(secretPath, generated + '\n', { mode: 0o600 });
+    } catch (err) {
+      console.warn('[lobe_chat] Could not persist KEY_VAULTS_SECRET to /config:', err.message);
+    }
+  }
 }
 
 console.log('[lobe_chat] Starting LobeChat server on port 3210...');

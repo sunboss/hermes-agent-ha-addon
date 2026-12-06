@@ -324,7 +324,6 @@ def main() -> int:
     )
     env_map["API_SERVER_MODEL_NAME"] = llm_model
     env_map["OPENAI_SHIM_MODEL"] = llm_model
-    env_map["HERMES_TTYD_PORT"] = os.environ.get("HERMES_TTYD_PORT", "7681")
     env_map["GATEWAY_ALLOW_ALL_USERS"] = "true"
 
     for option_key, env_key in (
@@ -362,15 +361,6 @@ def main() -> int:
         watch_domains=watch_domains,
         watch_entities=watch_entities,
         ignore_entities=ignore_entities,
-    )
-
-    # Side file for bash to source TTYD_CWD as a NON-exported local. Using
-    # `export` would re-introduce the deprecated MESSAGING_CWD-style
-    # warning under a different name, so the value is read by run.sh via
-    # `sed` and assigned to a bash local instead.
-    (hermes_home / ".addon-runtime").write_text(
-        f"TTYD_CWD={env_quote(str(messaging_cwd))}\n",
-        encoding="utf-8",
     )
 
     return 0
