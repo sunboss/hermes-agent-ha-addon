@@ -23,6 +23,7 @@ export HERMES_WRITE_SAFE_ROOT="${ADDON_STATE_ROOT}"
 export HERMES_HOME="${ADDON_STATE_ROOT}/.hermes"
 export HOME="${ADDON_STATE_ROOT}"
 export HERMES_INSTALL_DIR=/opt/hermes
+export HERMES_PYTHON="${HERMES_INSTALL_DIR}/.venv/bin/python"
 export PATH="${HERMES_INSTALL_DIR}/.venv/bin:${PATH}"
 export HERMES_PANEL_HOST=127.0.0.1
 export HERMES_PANEL_PORT=9120
@@ -31,9 +32,9 @@ mkdir -p /data "${ADDON_STATE_ROOT}" "${HERMES_HOME}"
 
 # ── 权限降级（root → hermes user）────────────────────────────────────────
 if [ "$(id -u)" = "0" ] && [ "${HERMES_ADDON_PRIVILEGE_DROPPED:-}" != "1" ]; then
-  python3 /opt/hermes-ha-scripts/configure.py
-  python3 /opt/hermes-ha-patches/pty_auth_bypass.py || true
-  python3 /opt/hermes-ha-patches/ingress_chunk_path.py || true
+  "${HERMES_PYTHON}" /opt/hermes-ha-scripts/configure.py
+  "${HERMES_PYTHON}" /opt/hermes-ha-patches/pty_auth_bypass.py || true
+  "${HERMES_PYTHON}" /opt/hermes-ha-patches/ingress_chunk_path.py || true
 
   mkdir -p /tmp/hermes-runtime && chmod 0700 /tmp/hermes-runtime
   chown -R hermes:hermes "${ADDON_STATE_ROOT}" /tmp/hermes-runtime /tmp/nginx_* 2>/dev/null || \
@@ -56,7 +57,7 @@ fi
 
 # ── 非 root 启动兜底检查 ──────────────────────────────────────────────────
 if [ "${HERMES_ADDON_CONFIGURED:-}" != "1" ]; then
-  python3 /opt/hermes-ha-scripts/configure.py
+  "${HERMES_PYTHON}" /opt/hermes-ha-scripts/configure.py
 fi
 
 set -a
@@ -87,7 +88,7 @@ fi
 echo "[run.sh] Rendering /tmp/nginx.conf and starting nginx (Ingress :8099, LAN :9119)..."
 mkdir -p /tmp/nginx_client_body /tmp/nginx_proxy_temp /tmp/nginx_fastcgi_temp /tmp/nginx_uwsgi_temp /tmp/nginx_scgi_temp 2>/dev/null || true
 touch /tmp/nginx_error.log 2>/dev/null || true
-python3 - <<'PY'
+"${HERMES_PYTHON}" - <<'PY'
 import os
 from pathlib import Path
 
@@ -110,11 +111,11 @@ fi
 
 # ── 增量同步内置技能库（保留用户自定义技能）──────────────────────────────
 if [ -f "${HERMES_INSTALL_DIR}/tools/skills_sync.py" ]; then
-  python3 "${HERMES_INSTALL_DIR}/tools/skills_sync.py" || true
+  "${HERMES_PYTHON}" "${HERMES_INSTALL_DIR}/tools/skills_sync.py" || true
 fi
 
 # ── 为用户目录中可能安装的 homeassistant 插件打上 Supervisor WS 补丁 ─────────
-python3 /opt/hermes-ha-patches/ha_ws_url.py || true
+"${HERMES_PYTHON}" /opt/hermes-ha-patches/ha_ws_url.py || true
 
 # ── 启动 hermes gateway（前台运行）──────────────────────────────────────
 echo "[run.sh] Starting Hermes Agent gateway (HERMES_HOME=${HERMES_HOME})..."

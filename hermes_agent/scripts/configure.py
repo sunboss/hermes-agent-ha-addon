@@ -31,7 +31,30 @@ import secrets
 import sys
 from pathlib import Path
 
-import yaml
+try:
+    import yaml  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    from io import StringIO
+    from ruamel.yaml import YAML as _RuamelYAML
+
+    class _RuamelYamlShim:
+        @staticmethod
+        def safe_load(stream):
+            y = _RuamelYAML(typ="safe", pure=True)
+            y.version = (1, 1)
+            return y.load(stream)
+
+        @staticmethod
+        def safe_dump(data, *, sort_keys=False, allow_unicode=True):
+            y = _RuamelYAML(typ="safe", pure=True)
+            y.default_flow_style = False
+            y.allow_unicode = allow_unicode
+            y.sort_base_mapping_type_on_output = sort_keys
+            buf = StringIO()
+            y.dump(data, buf)
+            return buf.getvalue()
+
+    yaml = _RuamelYamlShim()  # type: ignore[assignment]
 
 
 def env_quote(value: str) -> str:
