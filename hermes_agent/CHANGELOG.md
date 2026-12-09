@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## [2026.12.9.0] - 2026-12-09
+- **升级上游基底至 `nousresearch/hermes-agent:v1.0.0`（The Olympus Release）**：
+  1. **上游镜像与 CI 升级**：将 `Dockerfile` 与 GitHub Actions (`build-images.yml`) 基础镜像统一升级至官方稳定大版本 `nousresearch/hermes-agent:v1.0.0`（支持 `amd64` / `arm64`），同时为预装插件下载增加网络超时与 `--retry-all-errors` 重试加固。
+  2. **补丁链与插件兼容性核验**：实测确认 `ha_ws_url.py`、`pty_auth_bypass.py`、`ingress_chunk_path.py` 均无损兼容 `v1.0.0`，且官方 `homeassistant` 插件保持 `v2.0.4`（SHA `f814c83d070944b376f16b20379867d64cef3d4b`）。
+
 ## [2026.12.6.0] - 2026-12-06
 - **升级上游基底至 `nousresearch/hermes-agent:v0.23.6` 并适配 HAOS 2026.12**：
   1. **HAOS 2026.12 兼容优化**：`config.yaml` 迁移为新版结构化 `map: [{type: app_config, read_only: false}]`，消除 Supervisor 弃用警告；`nginx.conf` 新增 `8099` 专用 `/health -> /api/status` 健康检查路由、隐藏 `X-Frame-Options`、并将 `access_log` 设为 `off` 防止容器 `/tmp` 日志无限膨胀。

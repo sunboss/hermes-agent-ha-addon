@@ -5,12 +5,12 @@ This file is the first thing future AI maintainers should read after cloning
 
 ## Current Target State
 
-- Add-on version: `2026.12.6.0`
-- Upstream image: `nousresearch/hermes-agent:v0.23.6`
-- Upstream Hermes release: `v0.23.6`
-- HAOS target: Core `2026.12.0` / Supervisor `2026.12.0` / OS `18.4`
-- Prior known-good add-on version: `2026.9.30.1`
-- Prior known-good upstream image: `nousresearch/hermes-agent:v2026.9.24`
+- Add-on version: `2026.12.9.0`
+- Upstream image: `nousresearch/hermes-agent:v1.0.0`
+- Upstream Hermes release: `v1.0.0`
+- HAOS target: Core `2026.12.0+` / Supervisor `2026.12.0` / OS `18.4`
+- Prior known-good add-on version: `2026.12.6.0`
+- Prior known-good upstream image: `nousresearch/hermes-agent:v0.23.6`
 - Repository URL: `https://github.com/sunboss/hermes-agent-ha-addon`
 
 ## Maintenance Entry Points

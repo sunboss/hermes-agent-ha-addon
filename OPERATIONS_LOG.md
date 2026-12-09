@@ -1,5 +1,14 @@
 # Operations Log
 
+## [2026-12-09T09:35:00+08:00] release: 升级上游基底至 v1.0.0 (The Olympus Release) (2026.12.9.0)
+- **执行 Agent**：Antigravity
+- **操作目标**：跟进上游 `NousResearch/hermes-agent` `v1.0.0` 正式大版本发布，升级 `sunboss/hermes-agent-ha-addon` 至 `2026.12.9.0`。
+- **核心变更**：
+  1. `hermes_agent/config.yaml`、`hermes_agent/Dockerfile` 与 `.github/workflows/build-images.yml` 统一升级至 `2026.12.9.0` / `nousresearch/hermes-agent:v1.0.0`，并加固插件包 `curl` 重试参数。
+  2. 核验确认 `v1.0.0` 下的 `plugin-catalog/homeassistant.yaml`（`v2.0.4`）与 3 个补丁（`ha_ws_url.py`、`pty_auth_bypass.py`、`ingress_chunk_path.py`）均完全兼容。
+  3. 同步更新 `README.md`、`hermes_agent/CHANGELOG.md`、`OPERATIONS_LOG.md` 与 `docs/AI_MAINTENANCE.md`。
+- **回滚点**：`git reset --hard 748a6b7`
+
 ## [2026-12-06T15:50:00+08:00] feat: 升级上游至 v0.23.6、适配 HAOS 2026.12 并优化全仓配置 (2026.12.6.0)
 - **执行 Agent**：Antigravity
 - **操作目标**：基于 `origin/main`（`9009cdd`，含 `2026.9.30.1` 与 `lint.yml` 修复），全面升级至 `nousresearch/hermes-agent:v0.23.6` 与 HAOS 2026.12（OS 18.4 / Supervisor 2026.12.0 / Core 2026.12.0），修复兼容性断点并优化容器运行时与文档。

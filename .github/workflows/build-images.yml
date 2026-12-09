@@ -39,7 +39,7 @@ jobs:
           load: true
           push: false
           build-args: |
-            BUILD_FROM=nousresearch/hermes-agent:v0.23.6
+            BUILD_FROM=nousresearch/hermes-agent:v1.0.0
             BUILD_VERSION=${{ env.VERSION }}
             BUILD_ARCH=amd64
           tags: hermes-agent-ha-smoke:test
@@ -106,10 +106,10 @@ jobs:
         include:
           - arch: aarch64
             docker_arch: linux/arm64
-            base_image: nousresearch/hermes-agent:v0.23.6
+            base_image: nousresearch/hermes-agent:v1.0.0
           - arch: amd64
             docker_arch: linux/amd64
-            base_image: nousresearch/hermes-agent:v0.23.6
+            base_image: nousresearch/hermes-agent:v1.0.0
 
     steps:
       - name: Checkout code

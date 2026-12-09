@@ -1,5 +1,5 @@
-ARG BUILD_VERSION="2026.12.6.0"
-ARG BUILD_FROM="nousresearch/hermes-agent:v0.23.6"
+ARG BUILD_VERSION="2026.12.9.0"
+ARG BUILD_FROM="nousresearch/hermes-agent:v1.0.0"
 
 FROM ${BUILD_FROM}
 
@@ -52,7 +52,7 @@ RUN set -eux; \
 # 预装固定版本的官方 homeassistant 插件（v2.0.4），避免运行期联网拉取不稳定
 ARG HA_PLUGIN_SHA="f814c83d070944b376f16b20379867d64cef3d4b"
 RUN set -eu; \
-    curl -fsSL --retry 3 "https://github.com/NousResearch/hermes-official-plugins/archive/${HA_PLUGIN_SHA}.tar.gz" -o /tmp/ha-plugins.tar.gz && \
+    curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 --max-time 120 "https://github.com/NousResearch/hermes-official-plugins/archive/${HA_PLUGIN_SHA}.tar.gz" -o /tmp/ha-plugins.tar.gz && \
     mkdir -p /opt/hermes/plugins/homeassistant && \
     tar -xzf /tmp/ha-plugins.tar.gz -C /opt/hermes/plugins/homeassistant --strip-components=2 "hermes-official-plugins-${HA_PLUGIN_SHA}/homeassistant" && \
     rm -f /tmp/ha-plugins.tar.gz
